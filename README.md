@@ -26,7 +26,10 @@ Berry is a source-available Minecraft: Java Edition launcher built on [Aether](h
 
 The [showcase guide](docs/showcase.md) covers capturing Discover and Appearance from a clean profile.
 
-## Build from source
+<a name="build-from-source"></a>
+
+<details>
+<summary>Build from source</summary>
 
 Berry is verified on desktop Linux with Wayland and Vulkan. Windows and macOS are build targets that still need platform verification. Install Rust 1.90 or newer, a C/C++ build toolchain, and working GPU drivers. On Debian or Ubuntu, the Linux build dependencies include `build-essential`, `pkg-config`, `libwayland-dev`, and `libxkbcommon-dev`. Use an XDG desktop portal for native file dialogs and a Secret Service provider for Microsoft credential storage.
 
@@ -47,7 +50,12 @@ Run `cargo run --locked` for the development build. Berry can find an installed 
 
 See [the environment template](.env.example) for variable names. Export configured values in your shell or launcher environment. Berry does not automatically read dotenv files. Online sign-in needs an approved app registration. See [Minecraft Services application review](https://aka.ms/mce-reviewappid).
 
-## Under the hood
+</details>
+
+<a name="under-the-hood"></a>
+
+<details>
+<summary>Under the hood</summary>
 
 | Layer | Technology |
 | --- | --- |
@@ -58,16 +66,33 @@ See [the environment template](.env.example) for variable names. Export configur
 
 Berry includes no launcher analytics, advertising, or telemetry. [Privacy](PRIVACY.md) explains what providers receive when you use online features.
 
-## Transparency report: Our use of AI
+</details>
+
+<a name="transparency-report-our-use-of-ai"></a>
+
+<details>
+<summary>Transparency report: Our use of AI</summary>
 
 Most of Berry’s design and implementation work was generated with AI, building on the existing Aether codebase. Human reviewers checked the generated work and tested the launcher in use.
 
-## Contribute
+</details>
+
+<a name="contribute"></a>
+
+<details>
+<summary>Contribute</summary>
 
 [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security reporting](SECURITY.md)
 
----
+</details>
+
+<a name="license-and-disclaimer"></a>
+
+<details>
+<summary>License and disclaimer</summary>
 
 Berry’s original contributions are covered by the [PolyForm Noncommercial License 1.0.0](LICENSE). Code inherited from Aether remains under its [MIT license](LICENSE-AETHER). See the [third-party notices](THIRD_PARTY_NOTICES.md) for bundled assets and dependencies. Minecraft and its game files are subject to the [Minecraft EULA](https://www.minecraft.net/en-us/eula) and [Usage Guidelines](https://www.minecraft.net/en-us/usage-guidelines).
 
 **NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
+
+</details>
