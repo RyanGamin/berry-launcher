@@ -58,7 +58,7 @@ See [the environment template](.env.example) for variable names. Export configur
 
 Berry includes no launcher analytics, advertising, or telemetry. [Privacy](PRIVACY.md) explains what providers receive when you use online features.
 
-## Use of AI
+## Transparency report: Our use of AI
 
 Most of Berry’s design and implementation work was generated with AI, building on the existing Aether codebase. Human reviewers checked the generated work and tested the launcher in use.
 
