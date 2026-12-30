@@ -194,7 +194,7 @@ impl<T: Copy + PartialEq> TabTransition<T> {
         if t >= 1.0 {
             return (None, PagePose::REST);
         }
-        let ease = t * t * (3.0 - 2.0 * t);
+        let ease = 1.0 - (1.0 - t).powi(3);
         (
             Some((previous, self.outgoing_start.lerp(self.outgoing_end, ease))),
             self.incoming_start.lerp(PagePose::REST, ease),
