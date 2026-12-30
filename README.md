@@ -4,13 +4,13 @@
   <p><strong>A fresh home for your Minecraft worlds.</strong></p>
   <p>Native Rust, real-time liquid glass, and all your instances in one place.</p>
   <a href="https://www.rust-lang.org/"><img alt="Built with Rust" src="https://img.shields.io/badge/Rust-native-401A36?style=flat-square&amp;logo=rust&amp;logoColor=white"></a>
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-B32861?style=flat-square"></a>
+  <a href="LICENSE"><img alt="PolyForm Noncommercial 1.0.0 license" src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-B32861?style=flat-square"></a>
   <img alt="Linux verified" src="https://img.shields.io/badge/Linux-verified-237255?style=flat-square&amp;logo=linux&amp;logoColor=white">
 </div>
 
 ## A launcher built around your worlds
 
-Berry is a free, open-source Minecraft: Java Edition launcher built on [Aether](https://github.com/EyeSaberYT/Aether). Its native GPU interface refracts the live scene through curved glass, with adjustable clarity and Day, Sunset, and Night lighting. It runs without a webview or Node runtime.
+Berry is a source-available Minecraft: Java Edition launcher built on [Aether](https://github.com/EyeSaberYT/Aether). Its native GPU interface refracts the live scene through curved glass, with adjustable clarity and Day, Sunset, and Night lighting. It runs without a webview or Node runtime.
 
 | | What you can do |
 | --- | --- |
@@ -68,6 +68,6 @@ Most of Berry’s design and implementation work was generated with AI, building
 
 ---
 
-MIT-licensed launcher code. See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md) for credits and bundled license terms. Minecraft and its game files are subject to the [Minecraft EULA](https://www.minecraft.net/en-us/eula) and [Usage Guidelines](https://www.minecraft.net/en-us/usage-guidelines).
+Berry’s original contributions are covered by the [PolyForm Noncommercial License 1.0.0](LICENSE). Code inherited from Aether remains under its [MIT license](LICENSE-AETHER). See the [third-party notices](THIRD_PARTY_NOTICES.md) for bundled assets and dependencies. Minecraft and its game files are subject to the [Minecraft EULA](https://www.minecraft.net/en-us/eula) and [Usage Guidelines](https://www.minecraft.net/en-us/usage-guidelines).
 
 **NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**

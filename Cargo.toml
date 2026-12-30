@@ -5,7 +5,7 @@ description = "Berry - a pure-Rust liquid glass Cherry Grove Minecraft launcher 
 authors = ["Berry & Aether Contributors"]
 edition = "2021"
 rust-version = "1.90"
-license = "MIT"
+license = "MIT AND PolyForm-Noncommercial-1.0.0"
 default-run = "berry"
 
 [[bin]]
