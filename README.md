@@ -26,6 +26,19 @@ Berry is a source-available Minecraft: Java Edition launcher built on [Aether](h
 
 The [showcase guide](docs/showcase.md) covers capturing Discover and Appearance from a clean profile.
 
+<a name="memory-usage"></a>
+
+<details>
+<summary>Memory usage</summary>
+
+| Lowest | Average | Peak |
+| ---: | ---: | ---: |
+| 118.86 MB | 124.12 MB | 135.84 MB |
+
+One desktop Linux session, with the Berry Launcher process’s resident memory sampled once per second over 30 seconds. This measures the launcher alone. Usage can vary by system and activity.
+
+</details>
+
 <a name="build-from-source"></a>
 
 <details>

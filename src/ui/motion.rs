@@ -1,5 +1,7 @@
 //! Smooth native GPU animation primitives: damped springs & silk tab transitions.
 
+pub const POINT_SCROLL_MULTIPLIER: f32 = 1.5;
+
 /// Large wheel gestures use a smoothstep curve. Small trackpad deltas stay direct.
 #[derive(Default)]
 pub struct EasedScroll {
@@ -30,7 +32,7 @@ impl EasedScroll {
                 self.start = self.offset;
                 self.target = target;
                 self.elapsed = 0.0;
-                self.duration = (0.16 + 0.00018 * (target - self.start).abs()).min(0.36);
+                self.duration = (0.105 + 0.00012 * (target - self.start).abs()).min(0.22);
             }
         }
         self.elapsed = (self.elapsed + dt.max(0.0)).min(self.duration);
