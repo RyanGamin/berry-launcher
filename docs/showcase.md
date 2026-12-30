@@ -4,7 +4,7 @@ Screenshot slots for the README.
 
 | Path | View |
 | --- | --- |
-| `docs/screenshots/home.png` | Home with the procedural landscape and glass controls |
+| `docs/screenshots/home.png` | Home at sunset with the optional cherry grove artwork and glass controls |
 | `docs/screenshots/discover.png` | Discover with permission-cleared content art |
 | `docs/screenshots/appearance.png` | Appearance with the Sky and Liquid Glass controls |
 

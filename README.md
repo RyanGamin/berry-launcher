@@ -22,7 +22,7 @@ Berry is a free, open-source Minecraft: Java Edition launcher built on [Aether](
 
 ## Showcase
 
-![Berry Launcher Home with its procedural landscape and liquid glass controls](docs/screenshots/home.png)
+![Berry Launcher Home at sunset, with liquid glass controls over a cherry grove](docs/screenshots/home.png)
 
 The [showcase guide](docs/showcase.md) covers capturing Discover and Appearance from a clean profile.
 
