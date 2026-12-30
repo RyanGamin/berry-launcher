@@ -18,7 +18,7 @@ crate-type = ["rlib"]
 
 [dependencies]
 # Native GPU GUI & WGSL shader engine (100% pure Rust, zero WebView)
-eframe = { version = "0.31", default-features = false, features = ["wgpu", "wayland", "x11", "default_fonts"] }
+eframe = { version = "0.38", default-features = false, features = ["wgpu", "wayland", "x11", "default_fonts"] }
 egui = "0.31"
 egui-wgpu = "0.31"
 egui-winit = { version = "0.31", default-features = false, features = ["clipboard", "wayland", "x11", "links"] }
