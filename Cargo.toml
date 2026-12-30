@@ -1,0 +1,84 @@
+[package]
+name = "berry"
+version = "0.2.0"
+description = "Berry - a pure-Rust liquid glass Cherry Grove Minecraft launcher built on Aether"
+authors = ["Berry & Aether Contributors"]
+edition = "2021"
+rust-version = "1.90"
+license = "MIT"
+default-run = "berry"
+
+[[bin]]
+name = "berry"
+path = "src/main.rs"
+
+[lib]
+name = "berry_lib"
+crate-type = ["rlib"]
+
+[dependencies]
+# Native GPU GUI & WGSL shader engine (100% pure Rust, zero WebView)
+eframe = { version = "0.31", default-features = false, features = ["wgpu", "wayland", "x11", "default_fonts"] }
+egui = "0.31"
+egui-wgpu = "0.31"
+egui-winit = { version = "0.31", default-features = false, features = ["clipboard", "wayland", "x11", "links"] }
+wgpu = "24"
+bytemuck = { version = "1", features = ["derive"] }
+
+# Native imaging, dialogs, OS integration, logging
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
+open = "5"
+env_logger = "0.11"
+arboard = "3"
+
+# Core Aether launcher dependencies
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+anyhow = "1"
+tokio = { version = "1", features = ["full"] }
+futures = "0.3"
+reqwest = { version = "0.12", default-features = false, features = [
+    "json",
+    "stream",
+    "rustls-tls",
+    "gzip",
+    "multipart",
+] }
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+md-5 = "0.10"
+sha1 = "0.10"
+sha2 = "0.10"
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2-zlib-rs", "time"] }
+fastnbt = "2"
+flate2 = "1"
+dirs = "5"
+log = "0.4"
+walkdir = "2"
+rusqlite = { version = "0.44", features = ["bundled"] }
+url = "2.5.8"
+cap-std = "3"
+tempfile = "3"
+httpdate = "1"
+keyring = { package = "keyring-core", version = "1" }
+pulldown-cmark = { version = "0.13", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+dbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust", "vendored"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1", features = ["keychain"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-native-keyring-store = "1"
+
+[patch.crates-io]
+egui-wgpu = { path = "vendor/egui-wgpu" }
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+opt-level = 3
+strip = true

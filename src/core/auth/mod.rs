@@ -1,0 +1,161 @@
+//! Minecraft account authentication.
+//!
+//! Two backends are supported:
+//! * [`microsoft`] – the real, online Microsoft/Xbox Live chain (device code flow).
+//! * [`offline`] – a local profile with a deterministic UUID and no online session.
+
+pub mod microsoft;
+pub mod offline;
+
+use serde::{Deserialize, Serialize};
+
+use super::paths::{read_json, write_json, AppPaths};
+use crate::error::Result;
+
+/// How an account authenticates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AccountKind {
+    Microsoft,
+    Offline,
+}
+
+/// A signed-in Minecraft account.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Account {
+    pub kind: AccountKind,
+    pub username: String,
+    /// Dashless Minecraft UUID.
+    pub uuid: String,
+    #[serde(default, skip_serializing)]
+    pub access_token: String,
+    /// Unix timestamp (seconds) at which `access_token` expires.
+    pub expires_at: i64,
+    #[serde(default, skip_serializing)]
+    pub refresh_token: Option<String>,
+    /// Player skin texture url, when available.
+    #[serde(default)]
+    pub skin_url: Option<String>,
+}
+
+impl Account {
+    pub fn is_expired(&self) -> bool {
+        self.kind == AccountKind::Microsoft
+            && (self.access_token.is_empty()
+                || chrono::Utc::now().timestamp() >= self.expires_at.saturating_sub(60))
+    }
+
+    /// The `user_type` value passed to the game.
+    pub fn user_type(&self) -> &'static str {
+        match self.kind {
+            AccountKind::Microsoft => "msa",
+            AccountKind::Offline => "legacy",
+        }
+    }
+}
+
+/// Persistent list of accounts plus the currently selected one.
+#[derive(Default, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountStore {
+    #[serde(default)]
+    pub accounts: Vec<Account>,
+    #[serde(default)]
+    pub active: Option<String>,
+}
+
+impl AccountStore {
+    pub fn load(paths: &AppPaths) -> Result<Self> {
+        let file = paths.accounts_file();
+        let mut store: Self = read_json(&file)?.unwrap_or_default();
+        // These tokens may belong to an upstream or legacy client. Discard
+        // them and require a fresh sign-in rather than moving them to Berry.
+        let mut had_plaintext = false;
+        for account in &mut store.accounts {
+            had_plaintext |= !account.access_token.is_empty() || account.refresh_token.is_some();
+            account.access_token = if account.kind == AccountKind::Offline {
+                "0".into()
+            } else {
+                String::new()
+            };
+            account.refresh_token = None;
+        }
+        if had_plaintext {
+            store.save(paths)?;
+        }
+        match std::fs::remove_file(file.with_extension("json.tmp")) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+        Ok(store)
+    }
+
+    pub fn save(&self, paths: &AppPaths) -> Result<()> {
+        write_json(&paths.accounts_file(), self)
+    }
+
+    pub fn active_account(&self) -> Option<&Account> {
+        let active = self.active.as_ref()?;
+        self.accounts.iter().find(|a| a.uuid == *active)
+    }
+
+    pub fn upsert(&mut self, account: Account) {
+        if let Some(existing) = self.accounts.iter_mut().find(|a| a.uuid == account.uuid) {
+            *existing = account;
+        } else {
+            self.accounts.push(account);
+        }
+    }
+}
+
+/// Deterministic, offline-compatible UUID: Java's `UUID.nameUUIDFromBytes`
+/// applied to `OfflinePlayer:<name>` (MD5, version 3, RFC 4122 variant).
+pub fn offline_uuid(username: &str) -> String {
+    use md5::{Digest, Md5};
+
+    let mut hasher = Md5::new();
+    hasher.update(format!("OfflinePlayer:{username}").as_bytes());
+    let mut bytes: [u8; 16] = hasher.finalize().into();
+    bytes[6] = (bytes[6] & 0x0f) | 0x30; // version 3
+    bytes[8] = (bytes[8] & 0x3f) | 0x80; // IETF variant
+
+    let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    format!(
+        "{}-{}-{}-{}-{}",
+        &hex[0..8],
+        &hex[8..12],
+        &hex[12..16],
+        &hex[16..20],
+        &hex[20..32]
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_old_account_store_is_rewritten_without_plaintext_credentials() {
+        let directory = tempfile::tempdir().unwrap();
+        let paths = AppPaths {
+            root: directory.path().into(),
+        };
+        let account_file = paths.accounts_file();
+        std::fs::write(&account_file, r#"{"active":"profile","accounts":[{"kind":"microsoft","username":"Test","uuid":"profile","accessToken":"example-access","refreshToken":"example-refresh","expiresAt":500}]}"#).unwrap();
+        std::fs::write(
+            account_file.with_extension("json.tmp"),
+            "old temporary file",
+        )
+        .unwrap();
+        let store = AccountStore::load(&paths).unwrap();
+        let account = store.active_account().unwrap();
+        assert!(account.is_expired());
+        assert!(account.refresh_token.is_none());
+        let saved = std::fs::read_to_string(account_file).unwrap();
+        assert!(!saved.contains("accessToken"));
+        assert!(!saved.contains("refreshToken"));
+        assert!(!paths.accounts_file().with_extension("json.tmp").exists());
+    }
+}
