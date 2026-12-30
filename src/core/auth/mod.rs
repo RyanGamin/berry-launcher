@@ -37,6 +37,10 @@ pub struct Account {
     /// Player skin texture url, when available.
     #[serde(default)]
     pub skin_url: Option<String>,
+    /// True when signed in via the legacy browser flow (`login.live.com`),
+    /// whose refresh token must be refreshed against `login.live.com`.
+    #[serde(default)]
+    pub legacy_auth: bool,
 }
 
 impl Account {

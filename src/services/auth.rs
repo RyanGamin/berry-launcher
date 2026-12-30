@@ -91,6 +91,33 @@ pub async fn list_accounts(state: &Arc<AppState>) -> Vec<PublicAccount> {
     public_list(&store)
 }
 
+pub fn legacy_url() -> String {
+    microsoft::legacy_sign_in_url().to_string()
+}
+
+pub async fn login_microsoft_legacy(
+    state: &Arc<AppState>,
+    redirect: String,
+) -> Result<PublicAccount> {
+    let account = microsoft::complete_legacy_login(&state.http, &redirect).await?;
+
+    let mut store = state.accounts.write().await;
+    save_refresh_token(&account).await?;
+    let mut updated = store.clone();
+    updated.active = Some(account.uuid.clone());
+    updated.upsert(account.clone());
+    updated.save(&state.paths)?;
+    *store = updated;
+
+    Ok(PublicAccount {
+        uuid: account.uuid,
+        username: account.username,
+        kind: account.kind,
+        skin_url: account.skin_url,
+        active: true,
+    })
+}
+
 pub async fn login_microsoft(state: &Arc<AppState>, tx: EventTx) -> Result<PublicAccount> {
     let client_id = config::microsoft_client_id()?;
 
@@ -184,10 +211,14 @@ pub async fn active_account(state: &AppState) -> Result<Account> {
         return Ok(account);
     }
 
-    let client_id = config::microsoft_client_id()?;
     account.refresh_token =
         Some(credential_task(account.uuid.clone(), |entry| entry.get_password()).await?);
-    let refreshed = microsoft::refresh_account(&state.http, &client_id, &account).await?;
+    let refreshed = if account.legacy_auth {
+        microsoft::refresh_legacy_account(&state.http, &account).await?
+    } else {
+        let client_id = config::microsoft_client_id()?;
+        microsoft::refresh_account(&state.http, &client_id, &account).await?
+    };
     if refreshed.uuid != account.uuid {
         return Err(AetherError::Auth(
             "The refreshed profile did not match this account.".into(),

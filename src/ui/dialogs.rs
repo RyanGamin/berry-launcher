@@ -1101,22 +1101,27 @@ fn draw_settings_about(app: &mut BerryApp, ui: &mut Ui) {
     );
 }
 
-/// Clean, single-contour `Add an account` modal fixing every visual bug from the screenshot!
+/// Clean, single-contour `Add an account` modal with browser sign-in as primary.
 fn draw_sign_in_modal(app: &mut BerryApp, ctx: &egui::Context) {
     if !app.sign_in_open {
         return;
     }
     let palette = app.current_palette;
-    let modal_h = if app.device_code.is_some() {
-        430.0
+    let extra_err = if app.login_error.is_some() { 54.0 } else { 0.0 };
+    let modal_h = if app.sign_in_tab == 1 {
+        336.0 + extra_err
+    } else if app.device_code.is_some() {
+        590.0 + extra_err
+    } else if app.sign_in_device_open {
+        518.0 + extra_err
     } else {
-        338.0
+        444.0 + extra_err
     };
     let (_, close) = glass_modal(
         ctx,
         Id::new("berry_sign_in_modal"),
         &palette,
-        Vec2::new(460.0, modal_h),
+        Vec2::new(470.0, modal_h),
         0.34,
         |ui, inner, close| {
             if modal_header(
@@ -1149,91 +1154,188 @@ fn draw_sign_in_modal(app: &mut BerryApp, ctx: &egui::Context) {
                 app.sign_in_tab = nt;
                 app.login_error = None;
             }
-            ui.add_space(18.0);
+            ui.add_space(16.0);
 
             if app.sign_in_tab == 0 {
-                if let Some(info) = app.device_code.clone() {
-                    ui.label(
-                        egui::RichText::new("Enter this code in your browser:")
-                            .font(regular_font(13.0))
-                            .color(palette.soft_c32(0.86)),
-                    );
-                    ui.add_space(8.0);
-                    let (cr, _) = ui
-                        .allocate_exact_size(Vec2::new(ui.available_width(), 52.0), Sense::hover());
-                    paint_liquid_glass(
-                        ui.painter(),
-                        cr,
-                        14.0,
-                        GlassKind::SubtleInput,
-                        0.0,
-                        1.0,
-                        1.0,
-                        0.42,
-                        0.80,
-                    );
-                    ui.painter().text(
-                        cr.center(),
-                        Align2::CENTER_CENTER,
-                        &info.user_code,
-                        bold_font(24.0),
-                        palette.kicker_c32(),
-                    );
+                ui.label(
+                    egui::RichText::new(
+                        "1. Open Microsoft sign-in in your browser and approve access.\n\
+                         2. When it lands on a blank page, copy the address bar URL and paste it below.",
+                    )
+                    .font(regular_font(13.0))
+                    .color(palette.soft_c32(0.86)),
+                );
+                ui.add_space(14.0);
+                if accent_cta_button(
+                    ui,
+                    &palette,
+                    "Open Microsoft sign-in",
+                    Some(Icon::ExternalLink),
+                    Vec2::new(ui.available_width(), 46.0),
+                    18.0,
+                    14.5,
+                    !app.login_busy,
+                )
+                .clicked()
+                {
+                    app.login_error = None;
+                    app.open_url(&crate::services::auth::legacy_url());
+                }
+                ui.add_space(12.0);
+                let input_resp = glass_text_input(
+                    ui,
+                    Id::new("legacy_redirect_input"),
+                    &mut app.legacy_redirect,
+                    "Paste the redirect URL (contains code=…)",
+                    ui.available_width(),
+                    42.0,
+                    Some(Icon::Key),
+                    &palette,
+                );
+                let can_complete = !app.legacy_redirect.trim().is_empty() && !app.login_busy;
+                let pressed_enter = input_resp.lost_focus()
+                    && ui.input(|i| i.key_pressed(egui::Key::Enter))
+                    && can_complete;
+                ui.add_space(10.0);
+                let complete_label = if app.login_busy && app.device_code.is_none() {
+                    "Signing in…"
+                } else {
+                    "Complete sign-in"
+                };
+                if glass_button(
+                    ui,
+                    complete_label,
+                    Some(Icon::Check),
+                    Vec2::new(ui.available_width(), 42.0),
+                    16.0,
+                    14.0,
+                    0.34,
+                    can_complete,
+                )
+                .clicked()
+                    || pressed_enter
+                {
+                    app.start_legacy_microsoft_login();
+                }
+
+                ui.add_space(12.0);
+                let div_y = ui.cursor().top();
+                ui.painter().line_segment(
+                    [
+                        Pos2::new(inner.left(), div_y),
+                        Pos2::new(inner.right(), div_y),
+                    ],
+                    Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 26)),
+                );
+                ui.add_space(8.0);
+
+                let toggle_label = if app.sign_in_device_open || app.device_code.is_some() {
+                    "Hide device-code sign-in"
+                } else {
+                    "Have a custom Azure client ID? Use device-code sign-in"
+                };
+                let (tr, tresp) =
+                    ui.allocate_exact_size(Vec2::new(ui.available_width(), 24.0), Sense::click());
+                let thov = tresp.hovered();
+                ui.painter().text(
+                    Pos2::new(tr.left(), tr.center().y),
+                    Align2::LEFT_CENTER,
+                    toggle_label,
+                    regular_font(12.0),
+                    palette.soft_c32(if thov { 0.96 } else { 0.68 }),
+                );
+                if tresp.clicked() {
+                    app.sign_in_device_open = !app.sign_in_device_open;
+                    if !app.sign_in_device_open {
+                        app.device_code = None;
+                    }
+                }
+
+                if app.sign_in_device_open || app.device_code.is_some() {
                     ui.add_space(10.0);
-                    ui.horizontal(|ui| {
-                        if accent_cta_button(
-                            ui,
-                            &palette,
-                            "Copy & Open Browser",
-                            Some(Icon::ExternalLink),
-                            Vec2::new(220.0, 40.0),
-                            16.0,
-                            13.5,
-                            true,
-                        )
-                        .clicked()
-                        {
-                            ui.ctx().copy_text(info.user_code.clone());
-                            app.open_url(&info.verification_uri);
-                        }
+                    if let Some(info) = app.device_code.clone() {
+                        ui.label(
+                            egui::RichText::new("Enter this code in your browser:")
+                                .font(regular_font(12.5))
+                                .color(palette.soft_c32(0.86)),
+                        );
+                        ui.add_space(6.0);
+                        let (cr, _) = ui.allocate_exact_size(
+                            Vec2::new(ui.available_width(), 48.0),
+                            Sense::hover(),
+                        );
+                        paint_liquid_glass(
+                            ui.painter(),
+                            cr,
+                            14.0,
+                            GlassKind::SubtleInput,
+                            0.0,
+                            1.0,
+                            1.0,
+                            0.42,
+                            0.80,
+                        );
+                        ui.painter().text(
+                            cr.center(),
+                            Align2::CENTER_CENTER,
+                            &info.user_code,
+                            bold_font(22.0),
+                            palette.kicker_c32(),
+                        );
                         ui.add_space(8.0);
+                        ui.horizontal(|ui| {
+                            if accent_cta_button(
+                                ui,
+                                &palette,
+                                "Copy & Open Browser",
+                                Some(Icon::ExternalLink),
+                                Vec2::new(220.0, 38.0),
+                                14.0,
+                                13.0,
+                                true,
+                            )
+                            .clicked()
+                            {
+                                ui.ctx().copy_text(info.user_code.clone());
+                                app.open_url(&info.verification_uri);
+                            }
+                            ui.add_space(8.0);
+                            if glass_button(
+                                ui,
+                                "Copy code",
+                                Some(Icon::Copy),
+                                Vec2::new(124.0, 38.0),
+                                14.0,
+                                13.0,
+                                0.30,
+                                true,
+                            )
+                            .clicked()
+                            {
+                                ui.ctx().copy_text(info.user_code.clone());
+                                app.push_toast(crate::events::ToastKind::Info, "Code copied!");
+                            }
+                        });
+                    } else {
+                        let label = if app.login_busy {
+                            "Waiting for device code…"
+                        } else {
+                            "Sign in with device code"
+                        };
                         if glass_button(
                             ui,
-                            "Copy code",
-                            Some(Icon::Copy),
-                            Vec2::new(124.0, 40.0),
+                            label,
+                            Some(Icon::Key),
+                            Vec2::new(ui.available_width(), 40.0),
                             16.0,
-                            13.0,
+                            13.5,
                             0.30,
-                            true,
+                            !app.login_busy,
                         )
                         .clicked()
                         {
-                            ui.ctx().copy_text(info.user_code.clone());
-                            app.push_toast(crate::events::ToastKind::Info, "Code copied!");
+                            app.start_microsoft_login();
                         }
-                    });
-                } else {
-                    ui.label(egui::RichText::new("Use the code on Microsoft’s sign-in page to approve Berry. Berry never sees your password.").font(regular_font(13.5)).color(palette.soft_c32(0.86)));
-                    ui.add_space(18.0);
-                    let label = if app.login_busy {
-                        "Waiting for browser…"
-                    } else {
-                        "Sign in with Microsoft"
-                    };
-                    if accent_cta_button(
-                        ui,
-                        &palette,
-                        label,
-                        Some(Icon::Check),
-                        Vec2::new(ui.available_width(), 48.0),
-                        18.0,
-                        15.0,
-                        !app.login_busy,
-                    )
-                    .clicked()
-                    {
-                        app.start_microsoft_login();
                     }
                 }
             } else {
@@ -1271,7 +1373,7 @@ fn draw_sign_in_modal(app: &mut BerryApp, ctx: &egui::Context) {
             }
 
             if let Some(err) = &app.login_error {
-                ui.add_space(12.0);
+                ui.add_space(10.0);
                 ui.label(
                     egui::RichText::new(err)
                         .font(regular_font(12.5))
@@ -1282,6 +1384,7 @@ fn draw_sign_in_modal(app: &mut BerryApp, ctx: &egui::Context) {
     );
     if close {
         app.sign_in_open = false;
+        app.sign_in_device_open = false;
         app.device_code = None;
     }
 }

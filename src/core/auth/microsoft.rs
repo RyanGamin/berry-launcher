@@ -45,6 +45,44 @@ const MC_ENTITLEMENTS_URL: &str = "https://api.minecraftservices.com/entitlement
 
 const SCOPE: &str = "XboxLive.signin offline_access";
 
+// ---------------------------------------------------------------------------
+// Legacy browser flow
+// ---------------------------------------------------------------------------
+
+/// Microsoft's own Minecraft client id, used by the official launcher.
+pub const LEGACY_CLIENT_ID: &str = "00000000402b5328";
+
+const LEGACY_TOKEN_URL: &str = "https://login.live.com/oauth20_token.srf";
+const LEGACY_REDIRECT_URI: &str = "https://login.live.com/oauth20_desktop.srf";
+const LEGACY_SCOPE: &str = "service::user.auth.xboxlive.com::MBI_SSL";
+
+/// The authorize URL for the browser sign-in flow.
+pub fn legacy_sign_in_url() -> &'static str {
+    "https://login.live.com/oauth20_authorize.srf\
+     ?client_id=00000000402b5328\
+     &scope=service%3A%3Auser.auth.xboxlive.com%3A%3AMBI_SSL\
+     &response_type=code\
+     &redirect_uri=https%3A%2F%2Flogin.live.com%2Foauth20_desktop.srf"
+}
+
+/// Which token family an Xbox Live ticket comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TicketKind {
+    /// Microsoft identity platform (Entra) token, scope `XboxLive.signin`.
+    Modern,
+    /// Legacy Live (MBI_SSL) token from `login.live.com`.
+    Legacy,
+}
+
+impl TicketKind {
+    fn prefix(self) -> &'static str {
+        match self {
+            TicketKind::Modern => "d=",
+            TicketKind::Legacy => "t=",
+        }
+    }
+}
+
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeviceCodeInfo {
@@ -267,7 +305,11 @@ pub async fn refresh_token(
 
 /// Step 3: trade the Microsoft access token for an XSTS token and a Minecraft
 /// services token.
-pub async fn xbox_chain(http: &reqwest::Client, ms_access_token: &str) -> Result<(String, i64)> {
+pub async fn xbox_chain(
+    http: &reqwest::Client,
+    ms_access_token: &str,
+    ticket: TicketKind,
+) -> Result<(String, i64)> {
     // 3a. Xbox Live user token.
     let xbl_res = http
         .post(XBL_URL)
@@ -275,7 +317,7 @@ pub async fn xbox_chain(http: &reqwest::Client, ms_access_token: &str) -> Result
             "Properties": {
                 "AuthMethod": "RPS",
                 "SiteName": "user.auth.xboxlive.com",
-                "RpsTicket": format!("d={ms_access_token}"),
+                "RpsTicket": format!("{}{ms_access_token}", ticket.prefix()),
             },
             "RelyingParty": "http://auth.xboxlive.com",
             "TokenType": "JWT",
@@ -482,7 +524,7 @@ where
     let (ms_token, refresh, _) =
         poll_for_token(http, client_id, &device_code, interval, info.expires_in).await?;
 
-    let (mc_token, expires_in) = xbox_chain(http, &ms_token).await?;
+    let (mc_token, expires_in) = xbox_chain(http, &ms_token, TicketKind::Modern).await?;
     check_entitlements(http, &mc_token).await?;
     let (uuid, name, skin_url) = fetch_profile(http, &mc_token).await?;
 
@@ -494,6 +536,7 @@ where
         expires_at: chrono::Utc::now().timestamp() + expires_in,
         refresh_token: refresh,
         skin_url,
+        legacy_auth: false,
     })
 }
 
@@ -509,7 +552,7 @@ pub async fn refresh_account(
         .ok_or_else(|| AetherError::Auth("No refresh token stored for this account.".into()))?;
 
     let (ms_token, new_refresh, _) = refresh_token(http, client_id, &refresh).await?;
-    let (mc_token, expires_in) = xbox_chain(http, &ms_token).await?;
+    let (mc_token, expires_in) = xbox_chain(http, &ms_token, TicketKind::Modern).await?;
     let (uuid, name, skin_url) = fetch_profile(http, &mc_token).await?;
 
     Ok(Account {
@@ -520,7 +563,147 @@ pub async fn refresh_account(
         expires_at: chrono::Utc::now().timestamp() + expires_in,
         refresh_token: new_refresh.or(account.refresh_token.clone()),
         skin_url: skin_url.or_else(|| account.skin_url.clone()),
+        legacy_auth: false,
     })
+}
+
+/// Complete browser sign-in from the redirected URL (or bare authorization code).
+pub async fn complete_legacy_login(http: &reqwest::Client, redirect: &str) -> Result<Account> {
+    let code = legacy_code_from_redirect(redirect)?;
+    let res = http
+        .post(LEGACY_TOKEN_URL)
+        .form(&[
+            ("client_id", LEGACY_CLIENT_ID),
+            ("code", code.as_str()),
+            ("grant_type", "authorization_code"),
+            ("redirect_uri", LEGACY_REDIRECT_URI),
+            ("scope", LEGACY_SCOPE),
+        ])
+        .send()
+        .await?;
+    crate::api::check_rate_limit(&res)?;
+
+    if !res.status().is_success() {
+        let status = res.status();
+        let body = res.text().await.unwrap_or_default();
+        return Err(AetherError::Auth(format!(
+            "Microsoft rejected that sign-in code (HTTP {status}). Codes are single-use \
+             and expire after about ten minutes, so open the sign-in page again and copy \
+             the fresh URL. {body}"
+        )));
+    }
+
+    let token: TokenResponse = res.json().await?;
+    let (mc_token, expires_in) = xbox_chain(http, &token.access_token, TicketKind::Legacy).await?;
+    check_entitlements(http, &mc_token).await.ok();
+    let (uuid, name, skin_url) = fetch_profile(http, &mc_token).await?;
+
+    Ok(Account {
+        kind: AccountKind::Microsoft,
+        username: name,
+        uuid,
+        access_token: mc_token,
+        expires_at: chrono::Utc::now().timestamp() + expires_in,
+        refresh_token: token.refresh_token,
+        skin_url,
+        legacy_auth: true,
+    })
+}
+
+/// Re-authenticate an account created by [`complete_legacy_login`].
+pub async fn refresh_legacy_account(http: &reqwest::Client, account: &Account) -> Result<Account> {
+    let refresh = account
+        .refresh_token
+        .clone()
+        .ok_or_else(|| AetherError::Auth("No refresh token stored for this account.".into()))?;
+
+    let res = http
+        .post(LEGACY_TOKEN_URL)
+        .form(&[
+            ("client_id", LEGACY_CLIENT_ID),
+            ("grant_type", "refresh_token"),
+            ("refresh_token", refresh.as_str()),
+            ("scope", LEGACY_SCOPE),
+        ])
+        .send()
+        .await?;
+    crate::api::check_rate_limit(&res)?;
+
+    if !res.status().is_success() {
+        return Err(AetherError::Auth(
+            "Your Microsoft session expired. Please sign in again.".into(),
+        ));
+    }
+
+    let token: TokenResponse = res.json().await?;
+    let (mc_token, expires_in) = xbox_chain(http, &token.access_token, TicketKind::Legacy).await?;
+    let (uuid, name, skin_url) = fetch_profile(http, &mc_token).await?;
+
+    Ok(Account {
+        kind: AccountKind::Microsoft,
+        username: name,
+        uuid,
+        access_token: mc_token,
+        expires_at: chrono::Utc::now().timestamp() + expires_in,
+        refresh_token: token.refresh_token.or(account.refresh_token.clone()),
+        skin_url: skin_url.or_else(|| account.skin_url.clone()),
+        legacy_auth: true,
+    })
+}
+
+/// Pull the authorization code out of whatever the user pasted back.
+pub fn legacy_code_from_redirect(pasted: &str) -> Result<String> {
+    let text = pasted.trim();
+    if text.is_empty() {
+        return Err(AetherError::Auth(
+            "Paste the URL from the sign-in page's address bar first.".into(),
+        ));
+    }
+
+    if let Some(error) = query_value(text, "error") {
+        let description = query_value(text, "error_description").unwrap_or_default();
+        return Err(AetherError::Auth(format!(
+            "Microsoft declined the sign-in ({error}). {description}"
+        )));
+    }
+
+    if let Some(code) = query_value(text, "code") {
+        return Ok(code);
+    }
+
+    // A bare code has no URL punctuation in it.
+    if !text.contains('/') && !text.contains(' ') && !text.contains('?') {
+        return Ok(text.to_string());
+    }
+
+    Err(AetherError::Auth(
+        "That doesn't look like the sign-in page's address. Copy the entire URL from \
+         the address bar — it contains \"code=\"."
+            .into(),
+    ))
+}
+
+fn query_value(text: &str, key: &str) -> Option<String> {
+    let bare = format!("{key}=");
+    let candidates = [
+        if text.starts_with(&bare) {
+            Some(0)
+        } else {
+            None
+        },
+        text.find(&format!("?{bare}")).map(|at| at + 1),
+        text.find(&format!("&{bare}")).map(|at| at + 1),
+    ];
+
+    for start in candidates.into_iter().flatten() {
+        let rest = &text[start + bare.len()..];
+        let end = rest.find(['&', '#']).unwrap_or(rest.len());
+        let value = rest[..end].trim();
+        if !value.is_empty() {
+            return Some(value.to_string());
+        }
+    }
+    None
 }
 
 #[cfg(test)]
@@ -532,5 +715,39 @@ mod tests {
             normalize_texture_url("http://textures.minecraft.net/texture/abc"),
             "https://textures.minecraft.net/texture/abc"
         );
+    }
+
+    #[test]
+    fn reads_a_code_from_a_pasted_url() {
+        let pasted =
+            "https://login.live.com/oauth20_desktop.srf?code=M.C531_BAY.2.U.abc-123_XYZ&lc=1033";
+        assert_eq!(
+            legacy_code_from_redirect(pasted).unwrap(),
+            "M.C531_BAY.2.U.abc-123_XYZ"
+        );
+    }
+
+    #[test]
+    fn reads_a_bare_authorization_code() {
+        assert_eq!(
+            legacy_code_from_redirect("  M.C531_BAY.2.U.abc-123  ").unwrap(),
+            "M.C531_BAY.2.U.abc-123"
+        );
+    }
+
+    #[test]
+    fn reports_error_params_from_redirect() {
+        let err = legacy_code_from_redirect(
+            "https://login.live.com/oauth20_desktop.srf?error=access_denied&error_description=cancelled",
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(err.contains("access_denied"));
+    }
+
+    #[test]
+    fn rejects_empty_and_non_code_urls() {
+        assert!(legacy_code_from_redirect("   ").is_err());
+        assert!(legacy_code_from_redirect("https://example.com/no-code").is_err());
     }
 }

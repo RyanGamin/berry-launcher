@@ -165,6 +165,8 @@ pub struct BerryApp {
     pub settings_tab: usize,
     pub sign_in_open: bool,
     pub sign_in_tab: usize,
+    pub sign_in_device_open: bool,
+    pub legacy_redirect: String,
     pub offline_username: String,
     pub login_busy: bool,
     pub login_error: Option<String>,
@@ -325,6 +327,8 @@ impl BerryApp {
             settings_tab: 0,
             sign_in_open: false,
             sign_in_tab: 0,
+            sign_in_device_open: false,
+            legacy_redirect: String::new(),
             offline_username: String::new(),
             login_busy: false,
             login_error: None,
@@ -528,6 +532,20 @@ impl BerryApp {
                     tx.toast(ToastKind::Success, "Launcher settings saved");
                 }
                 Err(e) => tx.toast(ToastKind::Error, e.to_string()),
+            }
+        });
+    }
+
+    pub fn start_legacy_microsoft_login(&mut self) {
+        self.login_busy = true;
+        self.login_error = None;
+        let redirect = self.legacy_redirect.trim().to_string();
+        let state = self.state.clone();
+        let tx = self.tx.clone();
+        self.rt.spawn(async move {
+            match services::auth::login_microsoft_legacy(&state, redirect).await {
+                Ok(acct) => tx.ui(UiMessage::AccountLoggedIn(acct)),
+                Err(e) => tx.ui(UiMessage::AccountLoginFailed(e.to_string())),
             }
         });
     }
@@ -1366,7 +1384,9 @@ impl BerryApp {
             UiMessage::AccountLoggedIn(acct) => {
                 self.login_busy = false;
                 self.sign_in_open = false;
+                self.sign_in_device_open = false;
                 self.device_code = None;
+                self.legacy_redirect.clear();
                 self.offline_username.clear();
                 self.push_toast(
                     ToastKind::Success,
