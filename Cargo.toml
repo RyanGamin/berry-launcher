@@ -22,7 +22,7 @@ eframe = { version = "0.31", default-features = false, features = ["wgpu", "wayl
 egui = "0.31"
 egui-wgpu = "0.31"
 egui-winit = { version = "0.31", default-features = false, features = ["clipboard", "wayland", "x11", "links"] }
-wgpu = "24"
+wgpu = "31"
 bytemuck = { version = "1", features = ["derive"] }
 
 # Native imaging, dialogs, OS integration, logging
