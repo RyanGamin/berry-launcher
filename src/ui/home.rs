@@ -361,7 +361,7 @@ fn draw_empty_welcome(app: &mut BerryApp, ui: &mut Ui, r: Rect) {
     let title_pos = Pos2::new(x, kicker_y + 34.0 * scale);
     let title = hero_title(
         ui,
-        "Create your first grove.",
+        "Your next world starts here.",
         68.0 * scale,
         r.width() * 0.87,
         palette.primary_c32(),
