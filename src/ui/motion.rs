@@ -30,7 +30,7 @@ impl EasedScroll {
                 self.start = self.offset;
                 self.target = target;
                 self.elapsed = 0.0;
-                self.duration = (0.16 + 0.00018 * (target - self.start).abs()).min(0.36);
+                self.duration = (0.075 + 0.00015 * (target - self.start).abs()).min(0.16);
             }
         }
         self.elapsed = (self.elapsed + dt.max(0.0)).min(self.duration);
@@ -39,7 +39,7 @@ impl EasedScroll {
         } else {
             self.elapsed / self.duration
         };
-        self.offset = egui::lerp(self.start..=self.target, t * t * (3.0 - 2.0 * t)).clamp(0.0, max);
+        self.offset = egui::lerp(self.start..=self.target, 1.0 - (1.0 - t).powi(3)).clamp(0.0, max);
         t < 1.0
     }
 }

@@ -237,6 +237,7 @@ fn draw_results(app: &mut BerryApp, ui: &mut Ui, alpha: f32, height: f32) {
     let interactive = ui.is_enabled();
     if interactive && ui.rect_contains_pointer(bounds) {
         let keyboard = !ui.ctx().wants_keyboard_input();
+        let line_scroll_speed = ui.ctx().options(|options| options.line_scroll_speed);
         ui.ctx().input_mut(|input| {
             // Use native deltas so the default ScrollArea easing never runs on top of ours.
             input.smooth_scroll_delta = Vec2::ZERO;
@@ -247,13 +248,12 @@ fn draw_results(app: &mut BerryApp, ui: &mut Ui, alpha: f32, height: f32) {
                     modifiers,
                 } = event
                 {
-                    if modifiers.shift || modifiers.command || modifiers.ctrl {
+                    if modifiers.shift || modifiers.command || modifiers.ctrl || modifiers.mac_cmd {
                         continue;
                     }
                     match unit {
-                        MouseWheelUnit::Point if delta.y.abs() <= 8.0 => direct -= delta.y,
-                        MouseWheelUnit::Point => eased -= delta.y,
-                        MouseWheelUnit::Line => eased -= delta.y * 54.0,
+                        MouseWheelUnit::Point => direct -= delta.y,
+                        MouseWheelUnit::Line => eased -= delta.y * line_scroll_speed,
                         MouseWheelUnit::Page => eased -= delta.y * height,
                     }
                 }

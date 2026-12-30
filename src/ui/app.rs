@@ -1700,6 +1700,26 @@ impl BerryApp {
 }
 
 impl eframe::App for BerryApp {
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        for event in &mut raw_input.events {
+            if let egui::Event::MouseWheel {
+                unit,
+                delta,
+                modifiers,
+            } = event
+            {
+                if modifiers.ctrl || modifiers.command || modifiers.mac_cmd {
+                    continue;
+                }
+                *delta *= match unit {
+                    egui::MouseWheelUnit::Line => 2.5,
+                    egui::MouseWheelUnit::Point => 1.5,
+                    egui::MouseWheelUnit::Page => 1.0,
+                };
+            }
+        }
+    }
+
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
         [0.0; 4]
     }
