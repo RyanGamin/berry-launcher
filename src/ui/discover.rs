@@ -12,7 +12,7 @@ use crate::gpu::{paint_liquid_glass, GlassKind};
 use crate::ui::app::BerryApp;
 use crate::ui::home::truncate_to_width;
 use crate::ui::icons::{self, Icon};
-use crate::ui::motion::EasedScroll;
+use crate::ui::motion::{EasedScroll, POINT_SCROLL_MULTIPLIER};
 use crate::ui::widgets::{
     accent_cta_button, bold_font, glass_button, glass_chip, glass_segmented_control,
     glass_text_input, hover_anim, paint_shadow_text, regular_font,
@@ -252,7 +252,10 @@ fn draw_results(app: &mut BerryApp, ui: &mut Ui, alpha: f32, height: f32) {
                         continue;
                     }
                     match unit {
-                        MouseWheelUnit::Point => direct -= delta.y,
+                        MouseWheelUnit::Point if delta.y.abs() <= 8.0 * POINT_SCROLL_MULTIPLIER => {
+                            direct -= delta.y;
+                        }
+                        MouseWheelUnit::Point => eased -= delta.y,
                         MouseWheelUnit::Line => eased -= delta.y * line_scroll_speed,
                         MouseWheelUnit::Page => eased -= delta.y * height,
                     }

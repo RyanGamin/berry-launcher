@@ -1713,7 +1713,7 @@ impl eframe::App for BerryApp {
                 }
                 *delta *= match unit {
                     egui::MouseWheelUnit::Line => 2.5,
-                    egui::MouseWheelUnit::Point => 1.5,
+                    egui::MouseWheelUnit::Point => super::motion::POINT_SCROLL_MULTIPLIER,
                     egui::MouseWheelUnit::Page => 1.0,
                 };
             }

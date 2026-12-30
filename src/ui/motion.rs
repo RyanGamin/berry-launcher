@@ -1,5 +1,7 @@
 //! Smooth native GPU animation primitives: damped springs & silk tab transitions.
 
+pub const POINT_SCROLL_MULTIPLIER: f32 = 1.5;
+
 /// Large wheel gestures use a smoothstep curve. Small trackpad deltas stay direct.
 #[derive(Default)]
 pub struct EasedScroll {
@@ -30,7 +32,7 @@ impl EasedScroll {
                 self.start = self.offset;
                 self.target = target;
                 self.elapsed = 0.0;
-                self.duration = (0.075 + 0.00015 * (target - self.start).abs()).min(0.16);
+                self.duration = (0.105 + 0.00012 * (target - self.start).abs()).min(0.22);
             }
         }
         self.elapsed = (self.elapsed + dt.max(0.0)).min(self.duration);
@@ -39,7 +41,7 @@ impl EasedScroll {
         } else {
             self.elapsed / self.duration
         };
-        self.offset = egui::lerp(self.start..=self.target, 1.0 - (1.0 - t).powi(3)).clamp(0.0, max);
+        self.offset = egui::lerp(self.start..=self.target, t * t * (3.0 - 2.0 * t)).clamp(0.0, max);
         t < 1.0
     }
 }
@@ -192,7 +194,7 @@ impl<T: Copy + PartialEq> TabTransition<T> {
         if t >= 1.0 {
             return (None, PagePose::REST);
         }
-        let ease = 1.0 - (1.0 - t).powi(3);
+        let ease = t * t * (3.0 - 2.0 * t);
         (
             Some((previous, self.outgoing_start.lerp(self.outgoing_end, ease))),
             self.incoming_start.lerp(PagePose::REST, ease),
